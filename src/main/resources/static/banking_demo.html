@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banking Application</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        input, button, select { margin: 5px; padding: 5px; }
+        table { border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ccc; padding: 8px 12px; }
+        th { background-color: #f4f4f4; }
+    </style>
+</head>
+<body>
+<h1>Banking Application / ATM Simulator</h1>
+
+<!-- Add New Account -->
+<h2>Add New Account</h2>
+<label>Account Type:</label>
+<select id="accountType">
+    <option value="savings">Savings</option>
+    <option value="current">Current</option>
+</select>
+<label>Account Holder Name:</label>
+<input type="text" id="accountHolder" />
+<label>Initial Balance:</label>
+<input type="number" id="initialBalance" />
+<label id="extraLabel">Interest Rate (Savings) / Overdraft Limit (Current):</label>
+<input type="number" id="extraValue" />
+<button onclick="addAccount()">Add Account</button>
+
+<!-- Deposit Money -->
+<h2>Deposit Money</h2>
+<label>Account ID:</label>
+<input type="number" id="depositId" />
+<label>Amount:</label>
+<input type="number" id="depositAmount" />
+<button onclick="deposit()">Deposit</button>
+
+<!-- Withdraw Money -->
+<h2>Withdraw Money</h2>
+<label>Account ID:</label>
+<input type="number" id="withdrawId" />
+<label>Amount:</label>
+<input type="number" id="withdrawAmount" />
+<button onclick="withdraw()">Withdraw</button>
+
+<!-- Transfer Money -->
+<h2>Transfer Money</h2>
+<label>From Account ID:</label>
+<input type="number" id="fromId" />
+<label>To Account ID:</label>
+<input type="number" id="toId" />
+<label>Amount:</label>
+<input type="number" id="transferAmount" />
+<button onclick="transfer()">Transfer</button>
+
+<!-- Display All Accounts -->
+<h2>All Accounts</h2>
+<button onclick="getAccounts()">Refresh Accounts</button>
+<table id="accountsTable">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Type</th>
+        <th>Account Holder</th>
+        <th>Balance</th>
+        <th>Extra</th>
+    </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<script>
+    const BASE_URL = "http://localhost:8080/accounts";
+
+    function addAccount() {
+        const type = document.getElementById('accountType').value;
+        const holder = document.getElementById('accountHolder').value;
+        const balance = parseFloat(document.getElementById('initialBalance').value);
+        const extra = parseFloat(document.getElementById('extraValue').value);
+
+        let body = { accountHolder: holder, balance: balance };
+        if(type === 'savings') body.interestRate = extra;
+        else body.overdraftLimit = extra;
+
+        fetch(`${BASE_URL}/${type}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        }).then(res => res.json())
+            .then(data => {
+                alert(`${type.charAt(0).toUpperCase() + type.slice(1)} Account Created: ID ${data.id}`);
+                getAccounts();
+            });
+    }
+
+    function deposit() {
+        const id = document.getElementById('depositId').value;
+        const amount = parseFloat(document.getElementById('depositAmount').value);
+        fetch(`${BASE_URL}/${id}/deposit?amount=${amount}`, { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                alert('Deposited. New Balance: ' + data.balance);
+                getAccounts();
+            });
+    }
+
+    function withdraw() {
+        const id = document.getElementById('withdrawId').value;
+        const amount = parseFloat(document.getElementById('withdrawAmount').value);
+        fetch(`${BASE_URL}/${id}/withdraw?amount=${amount}`, { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                alert('Withdrawn. New Balance: ' + data.balance);
+                getAccounts();
+            });
+    }
+
+    function transfer() {
+        const fromId = document.getElementById('fromId').value;
+        const toId = document.getElementById('toId').value;
+        const amount = parseFloat(document.getElementById('transferAmount').value);
+        fetch(`${BASE_URL}/transfer?fromId=${fromId}&toId=${toId}&amount=${amount}`, { method: 'POST' })
+            .then(res => res.text())
+            .then(data => {
+                alert(data);
+                getAccounts();
+            });
+    }
+
+    function getAccounts() {
+        fetch(BASE_URL)
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.querySelector('#accountsTable tbody');
+                tbody.innerHTML = '';
+                data.forEach(acc => {
+                    const type = acc.interestRate !== undefined ? 'Savings' :
+                        acc.overdraftLimit !== undefined ? 'Current' : 'Account';
+                    const extra = acc.interestRate !== undefined ? `Interest: ${acc.interestRate}` :
+                        acc.overdraftLimit !== undefined ? `Overdraft: ${acc.overdraftLimit}` : '';
+                    const row = `<tr>
+                            <td>${acc.id}</td>
+                            <td>${type}</td>
+                            <td>${acc.accountHolder}</td>
+                            <td>${acc.balance}</td>
+                            <td>${extra}</td>
+                        </tr>`;
+                    tbody.innerHTML += row;
+                });
+            });
+    }
+
+    // Initial load
+    getAccounts();
+</script>
+</body>
+</html>
